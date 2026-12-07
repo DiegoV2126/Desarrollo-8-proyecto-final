@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "author": "Desarrollo de Software VIII - UTP",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0,
+      "attrs": { "env": "micropython-20231227-v1.22.0" } },
+    { "type": "wokwi-ds1307", "id": "rtc1", "top": -130, "left": 150, "attrs": {} },
+    { "type": "wokwi-potentiometer", "id": "pot", "top": -100, "left": -150, "attrs": {} },
+    { "type": "wokwi-relay-module", "id": "rele1", "top": 20, "left": 260, "attrs": {} },
+    { "type": "wokwi-pushbutton", "id": "btn", "top": 130, "left": -120, "attrs": { "color": "red" } },
+    { "type": "wokwi-led", "id": "led_ok", "top": -90, "left": 330, "attrs": { "color": "green" } },
+    { "type": "wokwi-resistor", "id": "r1", "top": -20, "left": 325, "rotate": 90, "attrs": { "value": "220" } }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "pot:SIG", "esp:34", "green", [] ],
+    [ "pot:VCC", "esp:3V3", "red", [] ],
+    [ "pot:GND", "esp:GND.1", "black", [] ],
+    [ "rtc1:SDA", "esp:21", "blue", [] ],
+    [ "rtc1:SCL", "esp:22", "yellow", [] ],
+    [ "rtc1:5V", "esp:3V3", "red", [] ],
+    [ "rtc1:GND", "esp:GND.2", "black", [] ],
+    [ "rele1:IN", "esp:26", "orange", [] ],
+    [ "rele1:VCC", "esp:5V", "red", [] ],
+    [ "rele1:GND", "esp:GND.2", "black", [] ],
+    [ "btn:1.l", "esp:27", "purple", [] ],
+    [ "btn:2.l", "esp:GND.1", "black", [] ],
+    [ "esp:5", "r1:2", "green", [] ],
+    [ "r1:1", "led_ok:A", "green", [] ],
+    [ "led_ok:C", "esp:GND.2", "black", [] ]
+  ],
+  "dependencies": {}
+}
