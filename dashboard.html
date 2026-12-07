@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard - Temporizador IoT</title>
+<style>
+ /* Tema oscuro fijo (no depende de la configuracion del sistema) */
+ :root{
+  color-scheme:dark;
+  --plano:#0d1117; --sup:#161b22; --tinta:#e6edf3; --tinta2:#8b949e;
+  --grid:#262c36; --eje:#3d4550; --borde:rgba(255,255,255,.09);
+  --serie1:#338ced; --serie1-suave:rgba(51,140,237,.18); --neutro:#3d4550;
+  --bien:#0aac23; --aviso:#fbb315; --serio:#f18a59; --critico:#eb5556; --texto-bien:#53c556;
+ }
+ *{box-sizing:border-box}
+ body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--plano);color:var(--tinta)}
+ header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 22px;background:var(--sup);border-bottom:1px solid var(--borde)}
+ header h1{font-size:18px;margin:0;font-weight:600}
+ header .sub{color:var(--tinta2);font-size:13px}
+ header a{margin-left:auto;color:var(--serie1);font-size:14px;text-decoration:none}
+ .insignia{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid var(--borde)}
+ .insignia i{width:9px;height:9px;border-radius:50%;display:inline-block;background:var(--tinta2)}
+ main{max-width:1180px;margin:0 auto;padding:18px 18px 40px}
+ .filtros{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+ .seg{display:inline-flex;background:var(--sup);border:1px solid var(--borde);border-radius:8px;padding:2px}
+ .seg button{border:0;background:none;color:var(--tinta2);padding:6px 12px;border-radius:6px;font:inherit;font-size:13px;cursor:pointer}
+ .seg button[aria-pressed=true]{background:var(--serie1);color:#fff;font-weight:600}
+ .filtros .nota{color:var(--tinta2);font-size:12px;margin-left:auto}
+ .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:14px}
+ .tile{background:var(--sup);border:1px solid var(--borde);border-radius:10px;padding:12px 14px}
+ .tile .et{font-size:12px;color:var(--tinta2)}
+ .tile .v{font-size:26px;font-weight:600;margin-top:4px}
+ .tile .v small{font-size:13px;font-weight:400;color:var(--tinta2);margin-left:3px}
+ .tile .d{font-size:12px;color:var(--tinta2);margin-top:2px}
+ .rejilla{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+ @media (max-width:860px){.rejilla{grid-template-columns:1fr}}
+ .tarjeta{background:var(--sup);border:1px solid var(--borde);border-radius:10px;padding:14px 16px;position:relative;min-width:0}
+ .tarjeta.ancha{grid-column:1/-1}
+ .tarjeta h2{font-size:14px;margin:0 0 2px;font-weight:600}
+ .tarjeta .sub{font-size:12px;color:var(--tinta2);margin-bottom:8px}
+ .leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--tinta2);margin-bottom:6px}
+ .leyenda span{display:inline-flex;align-items:center;gap:6px}
+ .sw{display:inline-block;width:14px;height:3px;border-radius:2px;background:var(--serie1)}
+ .sw.lim{background:none;border-top:2px dashed var(--tinta2);height:0}
+ .sw.pto{width:9px;height:9px;border-radius:50%;background:var(--critico)}
+ .sw.blk{height:10px;width:12px;border-radius:2px}
+ svg{display:block;width:100%;overflow:visible}
+ svg text{fill:var(--tinta2);font-size:11px;font-variant-numeric:tabular-nums}
+ .tip{position:absolute;pointer-events:none;background:var(--sup);color:var(--tinta);border:1px solid var(--borde);
+      box-shadow:0 4px 14px rgba(0,0,0,.14);border-radius:8px;padding:7px 9px;font-size:12px;line-height:1.5;display:none;z-index:5;white-space:nowrap}
+ .tip b{font-weight:600}
+ .vacio{color:var(--tinta2);font-size:13px;padding:30px 0;text-align:center}
+ .barras-h{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+ .bh{display:grid;grid-template-columns:150px 1fr 34px;gap:8px;align-items:center;font-size:12px}
+ .bh .pista{height:14px;background:transparent}
+ .bh .relleno{height:14px;border-radius:0 4px 4px 0;background:var(--serie1);min-width:2px}
+ .bh .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--tinta)}
+ table{width:100%;border-collapse:collapse;font-size:13px}
+ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--grid)}
+ th{color:var(--tinta2);font-weight:600;font-size:12px}
+ td.num{text-align:right;font-variant-numeric:tabular-nums}
+ .chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600}
+ .chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
+ details{margin-top:10px;font-size:13px} summary{cursor:pointer;color:var(--serie1)}
+ .pie{color:var(--tinta2);font-size:12px;margin-top:16px}
+</style></head><body>
+<header>
+ <h1>Temporizador Inteligente IoT</h1>
+ <span class="insignia" id="insignia"><i></i><span>--</span></span>
+ <span class="sub" id="desde"></span>
+ <span class="insignia" id="aviso_demo" style="display:none;color:#fbb315;border-color:#fbb315">&#9888; DATOS DE PRUEBA</span>
+ <a href="/">Panel de control &rarr;</a>
+</header>
+<main>
+ <div class="filtros">
+  <div class="seg" role="group" aria-label="Ventana de tiempo" id="ventana">
+   <button data-h="1">1 h</button><button data-h="6">6 h</button>
+   <button data-h="24" aria-pressed="true">24 h</button><button data-h="168">7 dias</button>
+  </div>
+  <span class="nota" id="actualizado">Cargando...</span>
+ </div>
+
+ <div class="tiles">
+  <div class="tile"><div class="et">Energia consumida</div><div class="v" id="t_energia">--</div><div class="d" id="t_energia_d">estimada con registros cada 10 s</div></div>
+  <div class="tile"><div class="et">Potencia promedio</div><div class="v" id="t_prom">--</div><div class="d">en la ventana</div></div>
+  <div class="tile"><div class="et">Pico de potencia</div><div class="v" id="t_pico">--</div><div class="d" id="t_pico_d"></div></div>
+  <div class="tile"><div class="et">Rele encendido</div><div class="v" id="t_rele">--</div><div class="d">del tiempo con datos</div></div>
+  <div class="tile"><div class="et">Limite actual</div><div class="v" id="t_lim">--</div><div class="d" id="t_lim_d"></div></div>
+  <div class="tile"><div class="et">Alarmas por exceso</div><div class="v" id="t_alarmas">--</div><div class="d" id="t_alarmas_d"></div></div>
+ </div>
+
+ <div class="rejilla">
+  <section class="tarjeta ancha">
+   <h2>Potencia consumida (W)</h2>
+   <div class="sub">Telemetria del ESP32; los huecos son periodos sin datos</div>
+   <div class="leyenda"><span><i class="sw"></i>Potencia</span><span><i class="sw lim"></i>Limite</span><span><i class="sw pto"></i>Alarma (limite excedido)</span></div>
+   <div id="g_potencia"></div>
+  </section>
+
+  <section class="tarjeta">
+   <h2>Energia por hora (Wh)</h2>
+   <div class="sub">Suma de potencia x 10 s / 3600, por hora local</div>
+   <div id="g_horas"></div>
+   <details><summary>Ver tabla</summary><table><thead><tr><th>hora</th><th>Wh</th><th>prom. W</th><th>pico W</th><th>registros</th></tr></thead><tbody id="tabla_horas"></tbody></table></details>
+  </section>
+
+  <section class="tarjeta">
+   <h2>Eventos por tipo</h2>
+   <div class="sub">Guardados por el ingestor en la tabla eventos</div>
+   <div id="g_eventos"></div>
+  </section>
+
+  <section class="tarjeta ancha">
+   <h2>Estado del rele</h2>
+   <div class="leyenda"><span><i class="sw blk" style="background:var(--serie1)"></i>Encendido</span><span><i class="sw blk" style="background:var(--neutro)"></i>Apagado</span><span><i class="sw blk" style="background:var(--critico)"></i>Bloqueado por alarma</span></div>
+   <div id="g_rele"></div>
+  </section>
+
+  <section class="tarjeta ancha">
+   <h2>Eventos recientes</h2>
+   <table><thead><tr><th>fecha (hora local)</th><th>tipo</th><th>detalle</th></tr></thead><tbody id="tabla_eventos"></tbody></table>
+   <details><summary>Historial de limites</summary><table><thead><tr><th>fecha (hora local)</th><th>limite</th><th>origen</th></tr></thead><tbody id="tabla_limites"></tbody></table></details>
+  </section>
+ </div>
+ <div class="pie">Datos de la base SQLite <code id="nombre_base">temporizador.db</code> via <code>GET /dashboard/datos</code>. Se actualiza cada 10 s.</div>
+</main>
+<div class="tip" id="tip"></div>
+<script>
+"use strict";
+const NS="http://www.w3.org/2000/svg";
+let horas=24, datos=null;
+
+// ---------- utilidades ----------
+const $=id=>document.getElementById(id);
+function el(tag,attrs,padre){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(padre)padre.append(e);return e;}
+function td(t,clase){const c=document.createElement("td");c.textContent=t;if(clase)c.className=clase;return c;}
+const fecha=s=>new Date(s);                                  // las fechas de la base son UTC (terminan en Z)
+const fmtHora=d=>d.toLocaleTimeString("es",{hour:"2-digit",minute:"2-digit"});
+const fmtFecha=d=>d.toLocaleString("es",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+const fmtNum=(v,dec)=>v===null||v===undefined?"--":Number(v).toLocaleString("es",{maximumFractionDigits:dec??1,minimumFractionDigits:0});
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+function topeBonito(max){if(!(max>0))return 10;const p=Math.pow(10,Math.floor(Math.log10(max)));for(const m of [1,2,2.5,5,10])if(m*p>=max)return m*p;return 10*p;}
+function marcasTiempo(t0,t1){
+  const pasos=[5,10,15,30,60,120,180,360,720,1440].map(m=>m*60000);
+  const objetivo=(t1-t0)/7, paso=pasos.find(p=>p>=objetivo)||pasos[pasos.length-1];
+  const off=new Date().getTimezoneOffset()*60000, r=[];
+  for(let t=Math.ceil((t0-off)/paso)*paso+off;t<=t1;t+=paso)r.push(t);
+  return {lista:r,paso};
+}
+function etiquetaTiempo(t,paso){const d=new Date(t);return paso>=1440*60000?d.toLocaleDateString("es",{day:"2-digit",month:"short"}):(paso>=360*60000&&d.getHours()===0?d.toLocaleDateString("es",{day:"2-digit",month:"short"}):fmtHora(d));}
+
+const tip=$("tip");
+function mostrarTip(html,x,y){tip.innerHTML=html;tip.style.display="block";
+  const w=tip.offsetWidth,h=tip.offsetHeight;let px=x+14,py=y-h-10;
+  if(px+w>window.scrollX+document.documentElement.clientWidth-8)px=x-w-14; if(py<window.scrollY+4)py=y+14;
+  tip.style.left=px+"px";tip.style.top=py+"px";}
+function ocultarTip(){tip.style.display="none";}
+
+// ---------- grafica de linea: potencia + limite + alarmas ----------
+function graficaPotencia(caja,serie,t0,t1){
+  caja.replaceChildren();
+  if(!serie.length){caja.innerHTML='<div class="vacio">Sin registros en esta ventana</div>';return;}
+  const W=caja.clientWidth,H=280,m={l:44,r:58,t:10,b:26};
+  const pts=serie.map(p=>({t:+fecha(p.fecha),p:p.potencia,max:p.potencia_max??p.potencia,lim:p.limite,al:p.alarma,rele:p.rele,modo:p.modo,i:p.corriente}));
+  const maxY=topeBonito(Math.max(...pts.map(p=>Math.max(p.max,p.lim||0)))*1.08);
+  const x=t=>m.l+(t-t0)/(t1-t0)*(W-m.l-m.r), y=v=>m.t+(1-v/maxY)*(H-m.t-m.b);
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,height:H,role:"img","aria-label":"Potencia consumida en el tiempo"},caja);
+  for(let i=0;i<=4;i++){const v=maxY*i/4;
+    el("line",{x1:m.l,x2:W-m.r,y1:y(v),y2:y(v),stroke:i?css("--grid"):css("--eje"),"stroke-width":1},svg);
+    el("text",{x:m.l-6,y:y(v)+4,"text-anchor":"end"},svg).textContent=fmtNum(v,0);}
+  const mt=marcasTiempo(t0,t1);
+  for(const t of mt.lista) el("text",{x:x(t),y:H-8,"text-anchor":"middle"},svg).textContent=etiquetaTiempo(t,mt.paso);
+  // hueco: si entre dos puntos pasa mas de 3 veces el intervalo tipico, no se unen
+  const dts=pts.slice(1).map((p,i)=>p.t-pts[i].t).sort((a,b)=>a-b);
+  const tipico=dts.length?dts[Math.floor(dts.length/2)]:10000, hueco=Math.max(35000,tipico*3);
+  let dP="",dA="",tramo=[];
+  const cerrar=()=>{if(tramo.length){dA+=`M${x(tramo[0].t)},${y(0)}`+tramo.map(p=>`L${x(p.t)},${y(p.p)}`).join("")+`L${x(tramo[tramo.length-1].t)},${y(0)}Z`;}tramo=[];};
+  pts.forEach((p,i)=>{const corte=i===0||p.t-pts[i-1].t>hueco;if(corte){cerrar();}dP+=(corte?"M":"L")+x(p.t)+","+y(p.p);tramo.push(p);});cerrar();
+  el("path",{d:dA,fill:css("--serie1-suave"),stroke:"none"},svg);
+  el("path",{d:dP,fill:"none",stroke:css("--serie1"),"stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round"},svg);
+  // limite: escalon punteado
+  let dL="",prev=null;
+  pts.forEach((p,i)=>{if(p.lim===null){prev=null;return;}
+    if(prev===null)dL+=`M${x(p.t)},${y(p.lim)}`;else{if(p.lim!==prev)dL+=`L${x(p.t)},${y(prev)}`;dL+=`L${x(p.t)},${y(p.lim)}`;}prev=p.lim;});
+  el("path",{d:dL,fill:"none",stroke:css("--tinta2"),"stroke-width":1.5,"stroke-dasharray":"5 4"},svg);
+  const ultLim=[...pts].reverse().find(p=>p.lim!==null);
+  if(ultLim){el("text",{x:W-m.r+6,y:y(ultLim.lim)+4},svg).textContent="Limite "+fmtNum(ultLim.lim,0);}
+  // alarmas
+  for(const p of pts) if(p.al&&(!pts[pts.indexOf(p)-1]||!pts[pts.indexOf(p)-1].al))
+    el("circle",{cx:x(p.t),cy:y(p.max),r:5,fill:css("--critico"),stroke:css("--sup"),"stroke-width":2},svg);
+  // capa de hover: cruz + tooltip
+  const guia=el("line",{y1:m.t,y2:H-m.b,stroke:css("--eje"),"stroke-width":1,visibility:"hidden"},svg);
+  const punto=el("circle",{r:4.5,fill:css("--serie1"),stroke:css("--sup"),"stroke-width":2,visibility:"hidden"},svg);
+  const zona=el("rect",{x:m.l,y:m.t,width:W-m.l-m.r,height:H-m.t-m.b,fill:"transparent"},svg);
+  zona.addEventListener("mousemove",ev=>{
+    const r=svg.getBoundingClientRect(), tx=t0+((ev.clientX-r.left)*W/r.width-m.l)/(W-m.l-m.r)*(t1-t0);
+    let lo=0,hi=pts.length-1;while(hi-lo>1){const mid=(lo+hi)>>1;if(pts[mid].t<tx)lo=mid;else hi=mid;}
+    const p=Math.abs(pts[lo].t-tx)<Math.abs(pts[hi].t-tx)?pts[lo]:pts[hi];
+    guia.setAttribute("x1",x(p.t));guia.setAttribute("x2",x(p.t));guia.setAttribute("visibility","visible");
+    punto.setAttribute("cx",x(p.t));punto.setAttribute("cy",y(p.p));punto.setAttribute("visibility","visible");
+    mostrarTip(`<b>${fmtFecha(new Date(p.t))}</b><br>Potencia: <b>${fmtNum(p.p)} W</b>`+(p.max!==p.p?` (max ${fmtNum(p.max)} W)`:"")+
+      `<br>Corriente: ${fmtNum(p.i,2)} A<br>Limite: ${fmtNum(p.lim,0)} W<br>Rele: ${p.rele?"encendido":"apagado"} &middot; ${p.modo}`+
+      (p.al?`<br><span style="color:var(--critico)">&#9888; Bloqueado por alarma</span>`:""),ev.pageX,ev.pageY);});
+  zona.addEventListener("mouseleave",()=>{guia.setAttribute("visibility","hidden");punto.setAttribute("visibility","hidden");ocultarTip();});
+}
+
+// ---------- barras: energia por hora (hora UTC de la base -> hora local) ----------
+function graficaHoras(caja,filas){
+  caja.replaceChildren();
+  const tb=$("tabla_horas");tb.replaceChildren();
+  if(!filas.length){caja.innerHTML='<div class="vacio">Sin registros en esta ventana</div>';return;}
+  const W=caja.clientWidth,H=220,m={l:40,r:8,t:16,b:26};
+  const fs=filas.map(f=>({...f,d:new Date(f.hora+":00:00Z")}));
+  const maxY=topeBonito(Math.max(...fs.map(f=>f.energia_wh))*1.05);
+  const n=fs.length,banda=(W-m.l-m.r)/n,ancho=Math.max(2,Math.min(28,banda-2));
+  const y=v=>m.t+(1-v/maxY)*(H-m.t-m.b);
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,height:H,role:"img","aria-label":"Energia por hora"},caja);
+  for(let i=0;i<=4;i++){const v=maxY*i/4;el("line",{x1:m.l,x2:W-m.r,y1:y(v),y2:y(v),stroke:i?css("--grid"):css("--eje")},svg);
+    el("text",{x:m.l-6,y:y(v)+4,"text-anchor":"end"},svg).textContent=fmtNum(v,0);}
+  const cadaN=Math.ceil(n/(W/60));
+  const iMax=fs.reduce((b,f,i)=>f.energia_wh>fs[b].energia_wh?i:b,0);
+  fs.forEach((f,i)=>{
+    const cx=m.l+banda*i+banda/2, h=Math.max(1,y(0)-y(f.energia_wh)), r=Math.min(4,ancho/2,h);
+    const x0=cx-ancho/2,y0=y(0)-h;
+    el("path",{d:`M${x0},${y(0)}V${y0+r}Q${x0},${y0} ${x0+r},${y0}H${x0+ancho-r}Q${x0+ancho},${y0} ${x0+ancho},${y0+r}V${y(0)}Z`,fill:css("--serie1")},svg);
+    if(i%cadaN===0) el("text",{x:cx,y:H-8,"text-anchor":"middle"},svg).textContent=n>30?f.d.getHours()+"h":fmtHora(f.d);
+    if(i===iMax&&f.energia_wh>0) el("text",{x:cx,y:y0-4,"text-anchor":"middle",style:"fill:var(--tinta)"},svg).textContent=fmtNum(f.energia_wh,0);
+    const hit=el("rect",{x:m.l+banda*i,y:m.t,width:banda,height:H-m.t-m.b,fill:"transparent"},svg);
+    hit.addEventListener("mousemove",ev=>mostrarTip(`<b>${f.d.toLocaleDateString("es",{day:"2-digit",month:"short"})} ${fmtHora(f.d)}</b><br>Energia: <b>${fmtNum(f.energia_wh)} Wh</b><br>Promedio: ${fmtNum(f.promedio_w)} W<br>Pico: ${fmtNum(f.pico_w)} W<br>${f.n} registros`,ev.pageX,ev.pageY));
+    hit.addEventListener("mouseleave",ocultarTip);
+    const tr=document.createElement("tr");
+    tr.append(td(f.d.toLocaleDateString("es",{day:"2-digit",month:"short"})+" "+fmtHora(f.d)),td(fmtNum(f.energia_wh),"num"),td(fmtNum(f.promedio_w),"num"),td(fmtNum(f.pico_w),"num"),td(f.n,"num"));
+    tb.prepend(tr);
+  });
+}
+
+// ---------- barras horizontales: eventos por tipo ----------
+const NOMBRE_EVENTO={LIMITE_EXCEDIDO:"Limite excedido",SIN_DATOS:"Sin datos",DATOS_RECUPERADOS:"Datos recuperados",DATO_RECHAZADO:"Dato rechazado",ESTADO:"Cambio de estado"};
+function graficaEventos(caja,filas){
+  caja.replaceChildren();
+  if(!filas.length){caja.innerHTML='<div class="vacio">Sin eventos en esta ventana</div>';return;}
+  const max=Math.max(...filas.map(f=>f.n)),cont=document.createElement("div");cont.className="barras-h";
+  for(const f of filas){
+    const fila=document.createElement("div");fila.className="bh";
+    const nom=document.createElement("span");nom.textContent=NOMBRE_EVENTO[f.tipo]||f.tipo;
+    const pista=document.createElement("div");pista.className="pista";
+    const rel=document.createElement("div");rel.className="relleno";rel.style.width=(f.n/max*100)+"%";pista.append(rel);
+    const n=document.createElement("span");n.className="n";n.textContent=f.n;
+    fila.append(nom,pista,n);cont.append(fila);
+  }
+  caja.append(cont);
+}
+
+// ---------- franja: estado del rele ----------
+function graficaRele(caja,serie,t0,t1){
+  caja.replaceChildren();
+  if(!serie.length){caja.innerHTML='<div class="vacio">Sin registros en esta ventana</div>';return;}
+  const W=caja.clientWidth,H=58,m={l:44,r:58,t:4,b:24},alto=H-m.t-m.b;
+  const x=t=>m.l+(t-t0)/(t1-t0)*(W-m.l-m.r);
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,height:H,role:"img","aria-label":"Estado del rele en el tiempo"},caja);
+  const pts=serie.map(p=>({t:+fecha(p.fecha),e:p.alarma?2:(p.rele?1:0)}));
+  const dts=pts.slice(1).map((p,i)=>p.t-pts[i].t).sort((a,b)=>a-b);
+  const tipico=dts.length?dts[Math.floor(dts.length/2)]:10000,hueco=Math.max(35000,tipico*3);
+  const color=[css("--neutro"),css("--serie1"),css("--critico")],nombre=["Apagado","Encendido","Bloqueado por alarma"];
+  const tramos=[];
+  pts.forEach((p,i)=>{const sig=pts[i+1],fin=sig&&sig.t-p.t<=hueco?sig.t:p.t+tipico;
+    const u=tramos[tramos.length-1];if(u&&u.e===p.e&&Math.abs(u.fin-p.t)<1)u.fin=fin;else tramos.push({e:p.e,ini:p.t,fin});});
+  for(const s of tramos){
+    const r=el("rect",{x:x(s.ini),y:m.t,width:Math.max(1,x(s.fin)-x(s.ini)-1),height:alto,fill:color[s.e],rx:2},svg);
+    r.addEventListener("mousemove",ev=>mostrarTip(`<b>${nombre[s.e]}</b><br>${fmtFecha(new Date(s.ini))}<br>&rarr; ${fmtFecha(new Date(s.fin))}<br>${fmtNum((s.fin-s.ini)/60000,0)} min`,ev.pageX,ev.pageY));
+    r.addEventListener("mouseleave",ocultarTip);
+  }
+  const mt=marcasTiempo(t0,t1);
+  for(const t of mt.lista) el("text",{x:x(t),y:H-6,"text-anchor":"middle"},svg).textContent=etiquetaTiempo(t,mt.paso);
+}
+
+// ---------- tarjetas, estado y tablas ----------
+const ESTADO={ONLINE:["--bien","En linea"],OFFLINE:["--critico","Desconectado"],SIN_DATOS:["--aviso","Sin datos"],DESCONOCIDO:["--tinta2","Sin informacion"]};
+const COLOR_EVENTO={LIMITE_EXCEDIDO:"--critico",SIN_DATOS:"--aviso",DATO_RECHAZADO:"--serio",DATOS_RECUPERADOS:"--bien",ESTADO:"--tinta2"};
+function pintar(){
+  const d=datos;if(!d)return;
+  const t1=Date.now(),t0=t1-d.horas*3600000;
+  const [cv,txt]=ESTADO[d.estado.estado]||ESTADO.DESCONOCIDO;
+  $("insignia").querySelector("i").style.background=`var(${cv})`;
+  $("insignia").querySelector("span").textContent=(d.estado.estado==="OFFLINE"?"✕ ":d.estado.estado==="SIN_DATOS"?"⚠ ":d.estado.estado==="ONLINE"?"✓ ":"")+txt;
+  $("desde").textContent=d.estado.desde?"desde "+fmtFecha(fecha(d.estado.desde)):"";
+  $("aviso_demo").style.display=d.demo?"inline-flex":"none";
+  $("aviso_demo").title="El servidor esta leyendo "+d.base+", no la base del ingestor";
+  $("nombre_base").textContent=d.base;
+  const k=d.indicadores;
+  $("t_energia").innerHTML=k.energia_wh>=1000?`${fmtNum(k.energia_wh/1000,2)}<small>kWh</small>`:`${fmtNum(k.energia_wh)}<small>Wh</small>`;
+  if(k.energia_wh===null)$("t_energia").textContent="--";
+  $("t_prom").innerHTML=k.promedio_w===null?"--":`${fmtNum(k.promedio_w)}<small>W</small>`;
+  $("t_pico").innerHTML=k.pico_w===null?"--":`${fmtNum(k.pico_w)}<small>W</small>`;
+  const lim=d.ultimo&&d.ultimo.limite!==null?d.ultimo.limite:d.limite_w;
+  $("t_pico_d").textContent="lectura mas alta guardada";
+  $("t_rele").innerHTML=k.rele_on_pct===null?"--":`${fmtNum(k.rele_on_pct,0)}<small>%</small>`;
+  $("t_lim").innerHTML=lim===null||lim===undefined?"--":`${fmtNum(lim,0)}<small>W</small>`;
+  $("t_lim_d").textContent=d.ultimo?"reportado por el ESP32":(d.limite_w!==null?"ultimo guardado en la base":"");
+  $("t_alarmas").innerHTML=k.alarmas?`<span style="color:var(--critico)">&#9888; ${k.alarmas}</span>`:`<span style="color:var(--texto-bien)">&#10003; 0</span>`;
+  $("t_alarmas_d").textContent=d.ultimo&&d.ultimo.alarma?"rele bloqueado ahora":(k.alarmas?"el rele se apago al superar el limite":"sin excesos en la ventana");
+  $("t_energia_d").textContent=`${fmtNum(k.registros,0)} registros en la ventana`;
+
+  graficaPotencia($("g_potencia"),d.serie,t0,t1);
+  graficaHoras($("g_horas"),d.por_hora);
+  graficaEventos($("g_eventos"),d.eventos_por_tipo);
+  graficaRele($("g_rele"),d.serie,t0,t1);
+
+  const te=$("tabla_eventos");te.replaceChildren();
+  if(!d.eventos.length){const tr=document.createElement("tr");const c=td("Sin eventos en esta ventana");c.colSpan=3;tr.append(c);te.append(tr);}
+  for(const e of d.eventos.slice(0,15)){
+    const tr=document.createElement("tr"),tipo=document.createElement("td"),chip=document.createElement("span"),pto=document.createElement("i");
+    chip.className="chip";pto.style.background=`var(${COLOR_EVENTO[e.tipo]||"--tinta2"})`;chip.append(pto,NOMBRE_EVENTO[e.tipo]||e.tipo);tipo.append(chip);
+    tr.append(td(fmtFecha(fecha(e.fecha))),tipo,td(e.detalle||""));te.append(tr);
+  }
+  const tl=$("tabla_limites");tl.replaceChildren();
+  for(const l of d.limites){const tr=document.createElement("tr");tr.append(td(fmtFecha(fecha(l.fecha))),td(fmtNum(l.limite_w,0)+" W"),td(l.origen));tl.append(tr);}
+}
+
+async function cargar(){
+  try{
+    const r=await fetch("/dashboard/datos?horas="+horas);
+    if(!r.ok)throw new Error((await r.json()).error);
+    datos=await r.json();pintar();
+    $("actualizado").textContent="Actualizado "+new Date().toLocaleTimeString("es")+" · hora local";
+  }catch(e){$("actualizado").textContent="Sin conexion con la API ("+e.message+")";}
+}
+$("ventana").addEventListener("click",ev=>{
+  const b=ev.target.closest("button");if(!b)return;
+  for(const o of $("ventana").children)o.setAttribute("aria-pressed",o===b?"true":"false");
+  horas=Number(b.dataset.h);cargar();
+});
+let rz;window.addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(pintar,150);});
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",pintar);
+cargar();setInterval(cargar,10000);
+</script></body></html>

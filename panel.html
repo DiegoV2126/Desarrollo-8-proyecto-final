@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel del proyecto</title>
+<style>
+ body{font-family:system-ui,sans-serif;margin:0;background:#f4f7f9;color:#14213d}
+ header{background:#0b5d86;color:#fff;padding:14px 20px;font-size:20px}
+ main{max-width:960px;margin:20px auto;padding:0 16px}
+ h2{font-size:16px;margin:22px 0 6px}
+ .tarjetas{display:flex;gap:12px;flex-wrap:wrap}
+ .t{flex:1;min-width:140px;background:#fff;border-radius:8px;padding:14px;box-shadow:0 1px 3px #0002}
+ .t b{display:block;font-size:26px}
+ .bien{color:#1a7f37} .mal{color:#c62828} .aviso{color:#b26a00}
+ form{background:#fff;border-radius:8px;padding:12px 14px;box-shadow:0 1px 3px #0002;margin-top:12px}
+ input{padding:5px;width:110px} button{padding:5px 12px}
+ table{width:100%;border-collapse:collapse;background:#fff}
+ th,td{padding:6px 10px;border-bottom:1px solid #e3e8ec;text-align:left;font-size:14px}
+ th{background:#14213d;color:#fff}
+ #estado,#msg{margin-top:8px;font-size:13px;color:#666}
+</style></head><body>
+<header><span id="titulo">Panel del proyecto</span> <a href="/dashboard" style="color:#fff;float:right;font-size:15px">Dashboard &rarr;</a></header>
+<main>
+ <div class="tarjetas">
+  <div class="t">Dispositivo<b id="disp">--</b></div>
+  <div class="t">Potencia (W)<b id="principal">--</b></div>
+  <div class="t">Rele / modo<b id="rele">--</b></div>
+  <div class="t">Alarma<b id="alarma">--</b></div>
+  <div class="t">Limite (W)<b id="limite">--</b></div>
+  <div class="t">Registros guardados<b id="total">--</b></div>
+ </div>
+
+ <form id="form_limite">
+  Nuevo limite (1 a 700 W): <input id="nuevo_limite" type="number" min="1" max="700" step="1" required>
+  Clave de la API: <input id="clave" type="password" value="clave-curso">
+  <button>Enviar al ESP32</button>
+  <div id="msg"></div>
+ </form>
+
+ <h2>Ultimos registros</h2>
+ <table><thead id="cab"></thead><tbody id="filas"></tbody></table>
+
+ <h2>Ultimos eventos (estado, alarmas, falta de datos, datos rechazados)</h2>
+ <table><thead><tr><th>fecha (UTC)</th><th>tipo</th><th>detalle</th></tr></thead><tbody id="eventos"></tbody></table>
+ <div id="estado">Conectando...</div>
+</main>
+<script>
+let info=null;
+function celda(texto,tag){const td=document.createElement(tag||"td");td.textContent=texto;return td;}
+function poner(id,texto,clase){const el=document.getElementById(id);el.textContent=texto;el.className=clase||"";}
+
+// Colores de la tarjeta "Dispositivo" segun lo que devuelve /estado
+const CLASE_ESTADO={ONLINE:"bien",OFFLINE:"mal",SIN_DATOS:"aviso",DESCONOCIDO:""};
+
+async function actualizar(){
+  try{
+    if(!info){info=await fetch("/proyecto").then(r=>r.json());
+      document.getElementById("titulo").textContent="Panel: "+info.nombre+" (actualiza cada 3 s)";
+      const tr=document.createElement("tr");
+      for(const k of ["fecha"].concat(info.campos)) tr.append(celda(k,"th"));
+      document.getElementById("cab").replaceChildren(tr);}
+    const [lista,res,est,lim,ev]=await Promise.all([
+      fetch("/registros?n=10").then(r=>r.json()),
+      fetch("/resumen").then(r=>r.json()),
+      fetch("/estado").then(r=>r.json()),
+      fetch("/limite").then(r=>r.json()),
+      fetch("/eventos?n=10").then(r=>r.json())]);
+
+    // Tarjetas
+    poner("disp",est.estado.replace("_"," "),CLASE_ESTADO[est.estado]);
+    poner("total",res.total);
+    const u=lista.length?lista[0]:null;                  // registro mas reciente
+    poner("principal",u?u.potencia:"--");
+    poner("rele",u?(u.rele?"ON":"OFF")+" / "+u.modo:"--");
+    if(u&&u.alarma) poner("alarma","LIMITE EXCEDIDO","mal");
+    else poner("alarma",u?"no":"--","bien");
+    // Limite: el que reporta el ESP32; si aun no hay telemetria, el ultimo guardado en la base
+    const limDisp=u&&u.limite!==null?u.limite:null;
+    poner("limite",limDisp!==null?limDisp:(lim.limite_w!==null?lim.limite_w:"--"));
+
+    // Tabla de registros
+    const cuerpo=document.getElementById("filas");cuerpo.replaceChildren();
+    for(const l of lista){
+      const tr=document.createElement("tr");
+      for(const k of ["fecha"].concat(info.campos)) tr.append(celda(l[k]===null?"":l[k]));
+      cuerpo.append(tr);
+    }
+    // Tabla de eventos
+    const cev=document.getElementById("eventos");cev.replaceChildren();
+    for(const e of ev){
+      const tr=document.createElement("tr");
+      tr.append(celda(e.fecha),celda(e.tipo),celda(e.detalle||""));
+      cev.append(tr);
+    }
+    document.getElementById("estado").textContent="Ultima actualizacion: "+new Date().toLocaleTimeString();
+  }catch(e){document.getElementById("estado").textContent="Sin conexion con la API";}
+}
+
+// Enviar un nuevo limite: POST /limite (lo guarda en la base y lo publica por MQTT al ESP32)
+document.getElementById("form_limite").addEventListener("submit",async function(ev){
+  ev.preventDefault();                                   // evita que el navegador recargue la pagina
+  const valor=Number(document.getElementById("nuevo_limite").value);
+  try{
+    const r=await fetch("/limite",{method:"POST",
+      headers:{"Content-Type":"application/json","X-API-Key":document.getElementById("clave").value},
+      body:JSON.stringify({limite_w:valor})});
+    const j=await r.json();
+    if(!r.ok) poner("msg","Error: "+j.error,"mal");
+    else poner("msg","Limite "+j.limite_w+" W guardado"+(j.publicado?" y enviado al ESP32":" (NO se pudo publicar al broker)"),j.publicado?"bien":"aviso");
+  }catch(e){poner("msg","Sin conexion con la API","mal");}
+});
+
+actualizar();setInterval(actualizar,3000);
+</script></body></html>
